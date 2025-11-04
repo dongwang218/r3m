@@ -1,0 +1,20 @@
+source env.bash
+
+python hydra_launcher.py --multirun hydra/launcher=submitit_slurm hydra/output=local hydra.launcher.account=data hydra.launcher.qos=data_high hydra.launcher.cpus_per_task=10 hydra.launcher.gpus_per_task=1 hydra.launcher.mem_gb=64 hydra.launcher.timeout_min=3600 env=kitchen_knob1_on-v3,kitchen_light_on-v3,kitchen_sdoor_open-v3,kitchen_ldoor_open-v3,kitchen_micro_open-v3 camera=left_cap2,right_cap2 pixel_based=true seed=100,200,300 num_demos=5,10,25 env_kwargs.load_path=r3m bc_kwargs.finetune=false proprio=9 job_name=kitchen hydra.job.name=run_kit embedding=pixo_vith16_256_cat_cls_reg,dinov2_vitl_sp,r3m,vc1_vitl_256_sp,theia_vitb_256_sp,dinov3_vith_256_sp 
+
+python hydra_launcher.py --multirun hydra/launcher=submitit_slurm hydra/output=local hydra.launcher.account=data hydra.launcher.qos=data_high hydra.launcher.cpus_per_task=10 hydra.launcher.gpus_per_task=1 hydra.launcher.mem_gb=64 hydra.launcher.timeout_min=3600 env=assembly-v2-goal-observable,bin-picking-v2-goal-observable,button-press-topdown-v2-goal-observable,drawer-open-v2-goal-observable,hammer-v2-goal-observable camera=left_cap2,right_cap2,top_cap2 pixel_based=true seed=100,200,300 num_demos=5,10,25  env_kwargs.load_path=r3m bc_kwargs.finetune=false proprio=4 job_name=metaworld  hydra.job.name=run_meta embedding=pixo_vith16_256_cat_cls_reg,dinov2_vitl_sp,r3m,vc1_vitl_256_sp,theia_vitb_256_sp,dinov3_vith_256_sp
+
+python hydra_launcher.py --multirun hydra/launcher=submitit_slurm hydra/output=local hydra.launcher.account=data hydra.launcher.qos=data_high hydra.launcher.cpus_per_task=10 hydra.launcher.gpus_per_task=1 hydra.launcher.mem_gb=64 hydra.launcher.timeout_min=3600 env=pen-v0 camera=view_1,top,view_4 pixel_based=true seed=100,200,300 num_demos=25,50,100  env_kwargs.load_path=r3m bc_kwargs.finetune=false proprio=24 job_name=pen  hydra.job.name=run_pen embedding=pixo_vith16_256_cat_cls_reg,dinov2_vitl_sp,r3m,vc1_vitl_256_sp,theia_vitb_256_sp,dinov3_vith_256_sp
+
+python hydra_launcher.py --multirun hydra/launcher=submitit_slurm hydra/output=local hydra.launcher.account=data hydra.launcher.qos=data_high hydra.launcher.cpus_per_task=10 hydra.launcher.gpus_per_task=1 hydra.launcher.mem_gb=64 hydra.launcher.timeout_min=3600 env=relocate-v0 camera=view_1,top,view_4 pixel_based=true seed=100,200,300 num_demos=25,50,100  env_kwargs.load_path=r3m bc_kwargs.finetune=false proprio=30 job_name=relocate  hydra.job.name=run_rel embedding=pixo_vith16_256_cat_cls_reg,dinov2_vitl_sp,r3m,vc1_vitl_256_sp,theia_vitb_256_sp,dinov3_vith_256_sp 
+
+
+# safe bet + remove layernorm
+python hydra_launcher.py --multirun hydra/launcher=submitit_slurm hydra/output=local hydra.launcher.account=data hydra.launcher.qos=data_high hydra.launcher.cpus_per_task=10 hydra.launcher.gpus_per_task=1 hydra.launcher.mem_gb=64 hydra.launcher.timeout_min=3600 env=kitchen_knob1_on-v3,kitchen_light_on-v3,kitchen_sdoor_open-v3,kitchen_ldoor_open-v3,kitchen_micro_open-v3 camera=left_cap2,right_cap2 pixel_based=true seed=100,200,300 num_demos=5,10,25 embedding=pixo_vith16_cat_cls_reg,vc1_vitl,theia_vitb,dinov3_vith,pixo_vith16_256_cat_cls_reg,dinov2_vitl,vc1_vitl_256,theia_vitb_256,dinov3_vith_256  env_kwargs.load_path=r3m bc_kwargs.finetune=false proprio=9 job_name=kitchen hydra.job.name=run_kit
+
+# + 3 layers mlp
+python hydra_launcher.py --multirun hydra/launcher=submitit_slurm hydra/output=local hydra.launcher.account=data hydra.launcher.qos=data_high hydra.launcher.cpus_per_task=10 hydra.launcher.gpus_per_task=1 hydra.launcher.mem_gb=64 hydra.launcher.timeout_min=3600 env=kitchen_knob1_on-v3,kitchen_light_on-v3,kitchen_sdoor_open-v3,kitchen_ldoor_open-v3,kitchen_micro_open-v3 camera=left_cap2,right_cap2 pixel_based=true seed=100,200,300 num_demos=5,10,25 embedding=r3m,pixo_vith16_cat_cls_reg,vc1_vitl,theia_vitb,dinov3_vith,pixo_vith16_256_cat_cls_reg,dinov2_vitl,vc1_vitl_256,theia_vitb_256,dinov3_vith_256  env_kwargs.load_path=r3m bc_kwargs.finetune=false proprio=9 job_name=kitchen hydra.job.name=run_kit
+
+# all pixo
+
+# pixo_vith16_256,pixo_vith16_256_sp,pixo_vith16_256_avg_cls_reg,theia_vitb_256_sp

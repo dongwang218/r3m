@@ -124,7 +124,7 @@ class BC:
         if type(act_expert) is not torch.Tensor:
             act_expert = Variable(torch.from_numpy(act_expert).float(), requires_grad=False)
         act_pi = self.policy.model(obs)
-        return self.loss_criterion(act_pi, act_expert.detach())
+        return self.loss_criterion(act_pi.cpu(), act_expert.detach())
 
     def fit(self, data, suppress_fit_tqdm=False, **kwargs):
         # data is a dict

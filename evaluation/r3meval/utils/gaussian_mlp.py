@@ -35,9 +35,14 @@ class MLP:
         # Policy network
         # ------------------------
         emb_model = embedding.embedding
-        if emb_model.flatten_embedding:
+        if isinstance(emb_model, torch.nn.DataParallel):
+            emb_model = emb_model.module
+        if hasattr(emb_model, "flatten_embedding") and emb_model.flatten_embedding:
             from vc_models.models.theia.policy_heads import ConvBatchNormMLP
-            hw = int(emb_model.patch_embed.num_patches**0.5)
+            if hasattr(emb_model, "patch_embed"):
+                hw = int(emb_model.patch_embed.num_patches**0.5)
+            else:
+                hw = int(emb_model.embeddings.patch_embeddings.num_patches**0.5)
             embedding_dim = emb_model.embed_dim // hw // hw
 
             model = ConvBatchNormMLP(
@@ -51,7 +56,7 @@ class MLP:
                 proprio_dim=embedding.proprio,
             )
             self.model = model.model
-            self.model.to(torch.device('cuda'))
+            self.model.to(torch.device('cpu'))
         else:
             self.model = FCNetwork(self.n, self.m, hidden_sizes)
             # make weights small
@@ -82,7 +87,7 @@ class MLP:
     # Utility functions
     # ============================================
     def get_param_values(self):
-        params = np.concatenate([p.contiguous().view(-1).data.numpy()
+        params = np.concatenate([p.contiguous().view(-1).cpu().data.numpy()
                                  for p in self.trainable_params])
         return params.copy()
 
