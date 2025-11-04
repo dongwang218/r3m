@@ -13,7 +13,8 @@ class MLP:
                  hidden_sizes=(64,64),
                  min_log_std=-3,
                  init_log_std=0,
-                 seed=None):
+                 seed=None,
+                 embedding=None):
         """
         :param env_spec: specifications of the env (see utils/gym_env.py)
         :param hidden_sizes: network hidden layer sizes (currently 2 layers only)
@@ -33,10 +34,29 @@ class MLP:
 
         # Policy network
         # ------------------------
-        self.model = FCNetwork(self.n, self.m, hidden_sizes)
-        # make weights small
-        for param in list(self.model.parameters())[-2:]:  # only last layer
-           param.data = 1e-2 * param.data
+        emb_model = embedding.embedding
+        if emb_model.flatten_embedding:
+            from vc_models.models.theia.policy_heads import ConvBatchNormMLP
+            hw = int(emb_model.patch_embed.num_patches**0.5)
+            embedding_dim = emb_model.embed_dim // hw // hw
+
+            model = ConvBatchNormMLP(
+                env_spec=env_spec,
+                hidden_sizes="(256, 256)", # hidden_sizes=config["bc_kwargs"]["hidden_sizes"],
+                seed=seed,
+                #nonlinearity=config["bc_kwargs"]["nonlinearity"],
+                #dropout=config["bc_kwargs"]["dropout"],
+                history_window=1, # config["env_kwargs"]["history_window"],
+                embedding_dim=(embedding_dim, hw, hw),
+                proprio_dim=embedding.proprio,
+            )
+            self.model = model.model
+            self.model.to(torch.device('cuda'))
+        else:
+            self.model = FCNetwork(self.n, self.m, hidden_sizes)
+            # make weights small
+            for param in list(self.model.parameters())[-2:]:  # only last layer
+                param.data = 1e-2 * param.data
         self.log_std = Variable(torch.ones(self.m) * init_log_std, requires_grad=True)
         self.trainable_params = list(self.model.parameters()) + [self.log_std]
 
@@ -51,8 +71,8 @@ class MLP:
         # Easy access variables
         # -------------------------
         self.log_std_val = np.float64(self.log_std.data.numpy().ravel())
-        self.param_shapes = [p.data.numpy().shape for p in self.trainable_params]
-        self.param_sizes = [p.data.numpy().size for p in self.trainable_params]
+        self.param_shapes = [p.data.cpu().numpy().shape for p in self.trainable_params]
+        self.param_sizes = [p.data.cpu().numpy().size for p in self.trainable_params]
         self.d = np.sum(self.param_sizes)  # total number of params
 
         # Placeholders

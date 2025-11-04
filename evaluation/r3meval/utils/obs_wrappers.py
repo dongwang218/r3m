@@ -17,6 +17,9 @@ import pickle
 from torchvision.utils import save_image
 import hydra
 
+import os
+from vc_models import vc_models_dir_path
+from omegaconf import OmegaConf
 
 def init(module, weight_init, bias_init, gain=1):
     weight_init(module.weight.data, gain=gain)
@@ -56,6 +59,28 @@ class ClipEnc(nn.Module):
         e = self.m.encode_image(im)
         return e
 
+def load_pretrained_model(embedding_name, input_type=np.ndarray, *args, **kwargs):
+    """
+    Load the pretrained model based on the config corresponding to the embedding_name
+    """
+
+    config_path = os.path.join(
+        vc_models_dir_path, "conf/model", embedding_name + ".yaml"
+    )
+    print("Loading config path: %s" % config_path)
+    config = OmegaConf.load(config_path)
+    model, embedding_dim, transforms, metadata = hydra.utils.call(config)
+    model = model.eval()  # model loading API is unreliable, call eval to be double sure
+
+    def final_transforms(transforms):
+        if input_type == np.ndarray:
+            return lambda input: transforms(Image.fromarray(input)).unsqueeze(0)
+        else:
+            return transforms
+
+    return model, embedding_dim, final_transforms(transforms), metadata
+
+
 
 class StateEmbedding(gym.ObservationWrapper):
     """
@@ -75,33 +100,39 @@ class StateEmbedding(gym.ObservationWrapper):
     def __init__(self, env, embedding_name=None, device='cuda', load_path="", proprio=0, camera_name=None, env_name=None):
         gym.ObservationWrapper.__init__(self, env)
 
+        model, embedding_dim, transforms, metadata = load_pretrained_model(
+            embedding_name=embedding_name
+        )
+        embedding = model
+        self.transforms = transforms
+            
         self.proprio = proprio
         self.load_path = load_path
         self.start_finetune = False
-        if load_path == "clip":
-            import clip
-            model, cliptransforms = clip.load("RN50", device="cuda")
-            embedding = ClipEnc(model)
-            embedding.eval()
-            embedding_dim = 1024
-            self.transforms = cliptransforms
-        elif (load_path == "random") or (load_path == ""):
-                embedding, embedding_dim = _get_embedding(embedding_name=embedding_name, load_path=load_path)
-                self.transforms = T.Compose([T.Resize(256),
-                            T.CenterCrop(224),
-                            T.ToTensor(), # ToTensor() divides by 255
-                            T.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
-        elif "r3m" == load_path:
-            from r3m import load_r3m_reproduce
-            rep = load_r3m_reproduce("r3m")
-            rep.eval()
-            embedding_dim = rep.module.outdim
-            embedding = rep
-            self.transforms = T.Compose([T.Resize(256),
-                        T.CenterCrop(224),
-                        T.ToTensor()]) # ToTensor() divides by 255
-        else:
-            raise NameError("Invalid Model")
+        # if load_path == "clip":
+        #     import clip
+        #     model, cliptransforms = clip.load("RN50", device="cuda")
+        #     embedding = ClipEnc(model)
+        #     embedding.eval()
+        #     embedding_dim = 1024
+        #     self.transforms = cliptransforms
+        # elif (load_path == "random") or (load_path == ""):
+        #         embedding, embedding_dim = _get_embedding(embedding_name=embedding_name, load_path=load_path)
+        #         self.transforms = T.Compose([T.Resize(256),
+        #                     T.CenterCrop(224),
+        #                     T.ToTensor(), # ToTensor() divides by 255
+        #                     T.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
+        # elif "r3m" == load_path:
+        #     from r3m import load_r3m_reproduce
+        #     rep = load_r3m_reproduce("r3m")
+        #     rep.eval()
+        #     embedding_dim = rep.module.outdim
+        #     embedding = rep
+        #     self.transforms = T.Compose([T.Resize(256),
+        #                 T.CenterCrop(224),
+        #                 T.ToTensor()]) # ToTensor() divides by 255
+        # else:
+        #     raise NameError("Invalid Model")
         embedding.eval()
 
         if device == 'cuda' and torch.cuda.is_available():
@@ -120,10 +151,10 @@ class StateEmbedding(gym.ObservationWrapper):
     def observation(self, observation):
         ### INPUT SHOULD BE [0,255]
         if self.embedding is not None:
-            inp = self.transforms(Image.fromarray(observation.astype(np.uint8))).reshape(-1, 3, 224, 224)
-            if "r3m" in self.load_path:
-                ## R3M Expects input to be 0-255, preprocess makes 0-1
-                inp *= 255.0
+            inp = self.transforms(observation) # Image.fromarray(observation.astype(np.uint8))).reshape(-1, 3, 224, 224)
+            # if "r3m" in self.load_path:
+            #     ## R3M Expects input to be 0-255, preprocess makes 0-1
+            #     inp *= 255.0
             inp = inp.to(self.device)
             with torch.no_grad():
                 emb = self.embedding(inp).view(-1, self.embedding_dim).to('cpu').numpy().squeeze()
@@ -144,10 +175,10 @@ class StateEmbedding(gym.ObservationWrapper):
         ### INPUT SHOULD BE [0,255]
         inp = []
         for o in obs:
-            i = self.transforms(Image.fromarray(o.astype(np.uint8))).reshape(-1, 3, 224, 224)
-            if "r3m" in self.load_path:
-                ## R3M Expects input to be 0-255, preprocess makes 0-1
-                i *= 255.0
+            i = self.transforms(o) # Image.fromarray(o.astype(np.uint8))).reshape(-1, 3, 224, 224)
+            # if "r3m" in self.load_path:
+            #     ## R3M Expects input to be 0-255, preprocess makes 0-1
+            #     i *= 255.0
             inp.append(i)
         inp = torch.cat(inp)
         inp = inp.to(self.device)
